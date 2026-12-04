@@ -1,0 +1,58 @@
+name: Build Android APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the app files
+        uses: actions/checkout@v4
+
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Create the Android project
+        run: |
+          flutter create --platforms=android --org com.gratitudejar --project-name gratitude_jar .
+          rm -f test/widget_test.dart
+
+      - name: Set app name and icon
+        run: |
+          sed -i 's/android:label="[^"]*"/android:label="Gratitude Jar"/' android/app/src/main/AndroidManifest.xml
+          for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+            cp "app_icon/$d.png" "android/app/src/main/res/mipmap-$d/ic_launcher.png"
+          done
+
+      - name: Build the APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk GratitudeJar.apk
+
+      - name: Save the APK (Actions page)
+        uses: actions/upload-artifact@v4
+        with:
+          name: GratitudeJar-APK
+          path: GratitudeJar.apk
+
+      - name: Publish the APK (Releases page, easy phone download)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Gratitude Jar (build ${{ github.run_number }})
+          files: GratitudeJar.apk
